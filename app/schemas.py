@@ -25,8 +25,3 @@ class PredictRequest(BaseModel):
 class PredictResponse(BaseModel):
     prediction: int = Field(description="Номер предсказанного класса (0..2)")
     class_name: str = Field(description="Название вида Iris")
-
-
-class HealthResponse(BaseModel):
-    status: str
-    model_ready: bool

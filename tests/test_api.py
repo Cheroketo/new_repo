@@ -29,9 +29,7 @@ def sent_notifications(monkeypatch):
 def test_health_returns_ok():
     response = client.get("/health")
     assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "ok"
-    assert "model_ready" in body
+    assert response.json() == {"status": "ok"}
 
 
 def test_predict_valid_input(sent_notifications):
@@ -84,8 +82,7 @@ def test_openapi_available():
 
 
 
-def test_health_degraded_when_model_missing(monkeypatch):
-    """Если модель недоступна — status=degraded, model_ready=false."""
+def test_health_independent_of_model_readiness(monkeypatch):
     from src import model_service
 
     model_service._load_model.cache_clear()
@@ -97,9 +94,10 @@ def test_health_degraded_when_model_missing(monkeypatch):
 
     response = client.get("/health")
     assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "degraded"
-    assert body["model_ready"] is False
+    assert response.json() == {"status": "ok"}
+    ready = client.get("/ready")
+    assert ready.status_code == 503
+    assert ready.json() == {"detail": "model_unavailable"}
 
 
 def test_integration_real_model_predicts_setosa(sent_notifications):
@@ -140,3 +138,37 @@ def test_predict_returns_integration_error_when_notifications_unavailable(monkey
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Сервис уведомлений недоступен."}
+
+
+@pytest.mark.parametrize("upstream_status, ready_status", [(200, 200), (503, 503)])
+def test_readiness_checks_notifications(monkeypatch, upstream_status, ready_status):
+    def upstream(request):
+        assert request.url.path == "/ready"
+        assert request.extensions["timeout"]["read"] == 0.5
+        return httpx.Response(upstream_status)
+
+    with httpx.Client(transport=httpx.MockTransport(upstream)) as transport_client:
+        monkeypatch.setattr(notification_client.httpx, "get", transport_client.get)
+        assert client.get("/health").status_code == 200
+        result = client.get("/ready")
+
+    assert result.status_code == ready_status
+    if ready_status == 503:
+        assert result.json() == {"detail": "notification_service_unavailable"}
+
+
+def test_predict_logs_correlated_integration_failure(monkeypatch, capsys):
+    def upstream(request):
+        assert request.headers["X-Request-ID"] == "lab13-failure"
+        return httpx.Response(503, json={"detail": "storage_unavailable"})
+
+    with httpx.Client(transport=httpx.MockTransport(upstream)) as transport_client:
+        monkeypatch.setattr(notification_client.httpx, "post", transport_client.post)
+        result = client.post("/predict", headers={"X-Request-ID": "lab13-failure"}, json={
+            "sepal_length": 5.1, "sepal_width": 3.5, "petal_length": 1.4, "petal_width": 0.2,
+        })
+    assert result.status_code == 502
+    assert result.headers["X-Request-ID"] == "lab13-failure"
+    log = json.loads(capsys.readouterr().out)
+    assert log["request_id"] == "lab13-failure"
+    assert log["level"] == "ERROR" and log["error_type"] == "integration"

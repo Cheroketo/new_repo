@@ -12,12 +12,28 @@ class NotificationIntegrationError(Exception):
     """Сервис уведомлений не подтвердил запрос."""
 
 
-def send_notification(message_id: UUID, text: str, recipient: str | None = None) -> None:
+def _notification_url(path: str) -> str:
     base_url = os.getenv("NOTIFICATIONS_URL", "http://127.0.0.1:8001")
+    return f"{base_url.rstrip('/')}/{path}"
+
+
+def notification_ready() -> bool:
+    try:
+        response = httpx.get(
+            _notification_url("ready"),
+            timeout=0.5,
+            headers={"X-Request-ID": request_id.get()},
+        )
+    except httpx.HTTPError:
+        return False
+    return response.status_code == 200
+
+
+def send_notification(message_id: UUID, text: str, recipient: str | None = None) -> None:
     payload = {"message_id": str(message_id), "text": text, "recipient": recipient}
     try:
         response = httpx.post(
-            f"{base_url.rstrip('/')}/notifications",
+            _notification_url("notifications"),
             headers={"X-Request-ID": request_id.get()},
             json=payload,
             timeout=3.0,
