@@ -1,6 +1,7 @@
 """FastAPI-приложение: HTTP-интерфейс над ML-моделью."""
 from fastapi import FastAPI, HTTPException
 
+from app.monitor import install
 from app.notification_client import NotificationIntegrationError
 from app.prediction.service import predict_and_notify
 from app.schemas import HealthResponse, PredictRequest, PredictResponse
@@ -11,6 +12,9 @@ app = FastAPI(
     description="HTTP-сервис классификации Iris",
     version="1.0.0",
 )
+
+
+install(app, "prediction")
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])

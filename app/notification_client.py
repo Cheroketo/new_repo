@@ -5,6 +5,8 @@ from uuid import UUID
 
 import httpx
 
+from app.monitor import request_id
+
 
 class NotificationIntegrationError(Exception):
     """Сервис уведомлений не подтвердил запрос."""
@@ -16,6 +18,7 @@ def send_notification(message_id: UUID, text: str, recipient: str | None = None)
     try:
         response = httpx.post(
             f"{base_url.rstrip('/')}/notifications",
+            headers={"X-Request-ID": request_id.get()},
             json=payload,
             timeout=3.0,
         )

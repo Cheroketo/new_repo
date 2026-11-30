@@ -41,12 +41,14 @@ def test_predict_valid_input(sent_notifications):
         "petal_length": 1.4,
         "petal_width": 0.2,
     }
-    response = client.post("/predict", json=payload)
+    response = client.post("/predict", json=payload, headers={"X-Request-ID": "lab12-test"})
+    assert response.headers["X-Request-ID"] == "lab12-test"
     assert response.status_code == 200
     body = response.json()
     assert body["prediction"] == 0
     assert body["class_name"] == "setosa"
     request, = sent_notifications
+    assert request.headers["X-Request-ID"] == "lab12-test"
     assert str(request.url) == "http://notifications.test:8001/notifications"
     payload = json.loads(request.content)
     assert UUID(payload["message_id"]).version == 4
