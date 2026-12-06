@@ -1,0 +1,11 @@
+---
+- name: Create the practice network
+  community.docker.docker_network:
+    name: "{{ app_network }}"
+    state: present
+    appends: true
+
+- name: Create the notification data volume
+  community.docker.docker_volume:
+    name: "{{ data_volume }}"
+    state: present
