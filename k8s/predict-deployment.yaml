@@ -19,12 +19,19 @@ spec:
           ports:
             - name: http
               containerPort: 8000
-          env:
-            - name: NOTIFICATIONS_URL
-              value: "http://ri-notify:8001"
+          envFrom:
+            - configMapRef:
+                name: ri-predict-config
           readinessProbe:
             httpGet:
               path: /ready
               port: http
             timeoutSeconds: 2
             periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            timeoutSeconds: 2
+            periodSeconds: 10

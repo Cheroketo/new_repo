@@ -7,3 +7,5 @@ resources:
   - predict-service.yaml
   - notify-deployment.yaml
   - notify-service.yaml
+  - configmap.yaml
+  - pvc.yaml
