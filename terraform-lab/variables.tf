@@ -8,3 +8,8 @@ variable "network_name" {
   type        = string
   default     = "ri-terraform-lab"
 }
+
+variable "notify_image" {
+  description = "ID локального образа сервиса уведомлений"
+  type        = string
+}
